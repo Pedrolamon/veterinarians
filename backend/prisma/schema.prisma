@@ -1,0 +1,568 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  password       String
+  name           String
+  roleId         String
+  role           Role             @relation(fields: [roleId], references: [id])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  StockMovement  StockMovement[]
+  Commission     Commission[]
+  CommissionRule CommissionRule[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  permissions String // JSON string of permissions
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Owner {
+  id                String              @id @default(cuid())
+  name              String
+  email             String              @unique
+  phone             String
+  address           String?
+  patients          Patient[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Invoice           Invoice[]
+  AccountReceivable AccountReceivable[]
+  Sale              Sale[]
+  SurveyResponse    SurveyResponse[]
+  LoyaltyMembership LoyaltyMembership[]
+}
+
+model Patient {
+  id                String              @id @default(cuid())
+  name              String
+  species           String
+  breed             String?
+  birthDate         DateTime?
+  ownerId           String
+  owner             Owner               @relation(fields: [ownerId], references: [id])
+  records           Record[]
+  appointments      Appointment[]
+  hospitalizations  Hospitalization[]
+  vaccines          Vaccine[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Invoice           Invoice[]
+  AccountReceivable AccountReceivable[]
+  HealthPlan        HealthPlan[]
+  ServicePackage    ServicePackage[]
+}
+
+model Record {
+  id           String   @id @default(cuid())
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id])
+  type         String // consultation, exam, surgery, etc.
+  description  String
+  date         DateTime
+  veterinarian String
+  attachments  String // JSON string of file paths
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id])
+  date      DateTime
+  type      String // consultation, grooming, etc.
+  status    String   @default("scheduled")
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Hospitalization {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  startDate   DateTime
+  endDate     DateTime?
+  medications String // JSON string of medications
+  vitals      String // JSON string of vitals
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Vaccine {
+  id        String    @id @default(cuid())
+  patientId String
+  patient   Patient   @relation(fields: [patientId], references: [id])
+  name      String
+  date      DateTime
+  nextDose  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model FinancialTransaction {
+  id            String   @id @default(cuid())
+  type          String // 'income' or 'expense'
+  amount        Float
+  description   String
+  category      String
+  date          DateTime
+  paymentMethod String?
+  invoiceId     String?
+  invoice       Invoice? @relation(fields: [invoiceId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Invoice {
+  id                String                 @id @default(cuid())
+  number            String                 @unique
+  type              String // 'service' or 'product'
+  amount            Float
+  status            String                 @default("pending") // 'pending', 'paid', 'cancelled'
+  dueDate           DateTime
+  patientId         String?
+  patient           Patient?               @relation(fields: [patientId], references: [id])
+  ownerId           String?
+  owner             Owner?                 @relation(fields: [ownerId], references: [id])
+  transactions      FinancialTransaction[]
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  AccountReceivable AccountReceivable[]
+}
+
+model AccountPayable {
+  id          String   @id @default(cuid())
+  description String
+  amount      Float
+  dueDate     DateTime
+  status      String   @default("pending") // 'pending', 'paid', 'overdue'
+  supplier    String?
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AccountReceivable {
+  id          String   @id @default(cuid())
+  description String
+  amount      Float
+  dueDate     DateTime
+  status      String   @default("pending") // 'pending', 'paid', 'overdue'
+  patientId   String?
+  patient     Patient? @relation(fields: [patientId], references: [id])
+  ownerId     String?
+  owner       Owner?   @relation(fields: [ownerId], references: [id])
+  invoiceId   String?
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model HealthPlan {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  frequency   String // 'monthly', 'yearly'
+  services    String // JSON string of included services
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  startDate   DateTime
+  endDate     DateTime?
+  status      String    @default("active") // 'active', 'cancelled'
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model ServicePackage {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  services    String // JSON string of included services
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  startDate   DateTime
+  endDate     DateTime?
+  status      String    @default("active") // 'active', 'cancelled'
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  cost        Float?
+  category    String
+  stock       Int             @default(0)
+  minStock    Int             @default(0)
+  barcode     String?
+  unit        String          @default("un") // unit, kg, l, etc.
+  status      String          @default("active")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  sales       SaleItem[]
+  movements   StockMovement[]
+}
+
+model Service {
+  id               String             @id @default(cuid())
+  name             String
+  description      String?
+  price            Float
+  category         String
+  duration         Int? // in minutes
+  status           String             @default("active")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  sales            SaleItem[]
+  ServiceAnalytics ServiceAnalytics[]
+}
+
+model Sale {
+  id            String          @id @default(cuid())
+  number        String          @unique
+  type          String // 'service' or 'product'
+  status        String          @default("pending") // 'pending', 'completed', 'cancelled'
+  totalAmount   Float
+  discount      Float           @default(0)
+  taxAmount     Float           @default(0)
+  paymentMethod String?
+  paymentStatus String          @default("pending") // 'pending', 'paid', 'overdue'
+  dueDate       DateTime?
+  notes         String?
+  ownerId       String?
+  owner         Owner?          @relation(fields: [ownerId], references: [id])
+  items         SaleItem[]
+  fiscalDoc     FiscalDocument?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  Commission    Commission[]
+}
+
+model SaleItem {
+  id        String   @id @default(cuid())
+  saleId    String
+  sale      Sale     @relation(fields: [saleId], references: [id])
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id])
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id])
+  quantity  Int      @default(1)
+  unitPrice Float
+  discount  Float    @default(0)
+  total     Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FiscalDocument {
+  id                String    @id @default(cuid())
+  type              String // 'nfse' or 'nfe'
+  number            String    @unique
+  series            String?
+  accessKey         String? // for NF-e
+  xmlContent        String // XML content of the fiscal document
+  status            String    @default("pending") // 'pending', 'authorized', 'cancelled', 'rejected'
+  authorizationDate DateTime?
+  cancellationDate  DateTime?
+  saleId            String    @unique
+  sale              Sale      @relation(fields: [saleId], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model TaxRule {
+  id           String   @id @default(cuid())
+  name         String
+  type         String // 'service' or 'product'
+  taxRate      Float
+  taxType      String // 'iss', 'icms', 'pis', 'cofins', etc.
+  municipality String?
+  state        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model TaxCalculation {
+  id              String    @id @default(cuid())
+  period          String // 'monthly', 'yearly'
+  year            Int
+  month           Int?
+  grossRevenue    Float
+  taxAmount       Float
+  taxType         String // 'simples', 'mei', 'presumed-profit'
+  anexo           String? // Simples Nacional attachment
+  aliquota        Float // tax rate applied
+  deduction       Float     @default(0)
+  status          String    @default("calculated") // 'calculated', 'paid', 'overdue'
+  dueDate         DateTime
+  paymentDate     DateTime?
+  referenceNumber String? // DAS number
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model MEIData {
+  id                 String   @id @default(cuid())
+  year               Int
+  grossRevenue       Float
+  expenses           Float
+  homeOffice         Boolean  @default(false)
+  ruralActivity      Boolean  @default(false)
+  commercialActivity Boolean  @default(false)
+  status             String   @default("collecting") // 'collecting', 'ready', 'submitted'
+  declarationData    String? // JSON with all MEI declaration data
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model FiscalReminder {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  type        String // 'tax_payment', 'declaration', 'annual_obligation'
+  priority    String    @default("medium") // 'low', 'medium', 'high', 'critical'
+  dueDate     DateTime
+  status      String    @default("pending") // 'pending', 'sent', 'completed', 'overdue'
+  sentDate    DateTime?
+  recurrence  String? // 'monthly', 'quarterly', 'yearly'
+  nextDueDate DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model FiscalCalendar {
+  id          String   @id @default(cuid())
+  eventName   String
+  eventType   String // 'tax_deadline', 'declaration', 'payment'
+  description String
+  date        DateTime
+  isRecurring Boolean  @default(false)
+  recurrence  String? // 'monthly', 'quarterly', 'yearly'
+  priority    String   @default("medium")
+  status      String   @default("upcoming") // 'upcoming', 'due', 'completed', 'overdue'
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AutomatedMessage {
+  id           String    @id @default(cuid())
+  title        String
+  content      String
+  type         String // 'vaccine_reminder', 'appointment_reminder', 'promotion', 'birthday'
+  channel      String // 'sms', 'whatsapp', 'email'
+  targetType   String // 'patient', 'owner', 'both'
+  triggerType  String // 'manual', 'scheduled', 'event_based'
+  triggerEvent String? // 'vaccine_due', 'appointment_scheduled', 'birthday', etc.
+  daysBefore   Int? // days before event to send
+  isActive     Boolean   @default(true)
+  sentCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  messages     Message[]
+}
+
+model Message {
+  id                 String            @id @default(cuid())
+  automatedMessageId String?
+  automatedMessage   AutomatedMessage? @relation(fields: [automatedMessageId], references: [id])
+  recipientId        String // owner or patient ID
+  recipientType      String // 'owner' or 'patient'
+  channel            String // 'sms', 'whatsapp', 'email'
+  content            String
+  status             String            @default("pending") // 'pending', 'sent', 'delivered', 'failed'
+  sentAt             DateTime?
+  deliveredAt        DateTime?
+  errorMessage       String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+}
+
+model Survey {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  type        String // 'appointment_feedback', 'service_quality', 'general'
+  isActive    Boolean          @default(true)
+  questions   String // JSON array of questions
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  responses   SurveyResponse[]
+}
+
+model SurveyResponse {
+  id            String   @id @default(cuid())
+  surveyId      String
+  survey        Survey   @relation(fields: [surveyId], references: [id])
+  ownerId       String
+  owner         Owner    @relation(fields: [ownerId], references: [id])
+  appointmentId String?
+  responses     String // JSON object with question answers
+  rating        Int? // overall rating 1-5
+  comments      String?
+  submittedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model LoyaltyProgram {
+  id          String              @id @default(cuid())
+  name        String
+  description String?
+  type        String // 'points', 'visits', 'spending'
+  isActive    Boolean             @default(true)
+  rules       String // JSON object with program rules
+  benefits    String // JSON array of benefits
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  memberships LoyaltyMembership[]
+}
+
+model LoyaltyMembership {
+  id           String               @id @default(cuid())
+  programId    String
+  program      LoyaltyProgram       @relation(fields: [programId], references: [id])
+  ownerId      String
+  owner        Owner                @relation(fields: [ownerId], references: [id])
+  points       Int                  @default(0)
+  visits       Int                  @default(0)
+  totalSpent   Float                @default(0)
+  tier         String               @default("bronze") // 'bronze', 'silver', 'gold', 'platinum'
+  joinedAt     DateTime             @default(now())
+  lastActivity DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  transactions LoyaltyTransaction[]
+}
+
+model LoyaltyTransaction {
+  id           String            @id @default(cuid())
+  membershipId String
+  membership   LoyaltyMembership @relation(fields: [membershipId], references: [id])
+  type         String // 'earn', 'redeem', 'bonus'
+  points       Int
+  description  String
+  referenceId  String? // sale, appointment, etc.
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model ReportTemplate {
+  id              String            @id @default(cuid())
+  name            String
+  type            String // 'financial', 'service', 'inventory', 'custom'
+  description     String?
+  config          String // JSON configuration for report parameters
+  isActive        Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  GeneratedReport GeneratedReport[]
+}
+
+model GeneratedReport {
+  id          String         @id @default(cuid())
+  templateId  String
+  template    ReportTemplate @relation(fields: [templateId], references: [id])
+  title       String
+  parameters  String // JSON parameters used to generate report
+  data        String // JSON report data
+  format      String // 'json', 'pdf', 'excel'
+  status      String         @default("completed") // 'processing', 'completed', 'failed'
+  fileUrl     String?
+  generatedBy String
+  generatedAt DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model DashboardMetric {
+  id        String   @id @default(cuid())
+  name      String
+  category  String // 'financial', 'operational', 'customer', 'inventory'
+  value     Float
+  target    Float?
+  unit      String // 'currency', 'percentage', 'count', 'hours'
+  period    String // 'daily', 'weekly', 'monthly', 'yearly'
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ServiceAnalytics {
+  id             String   @id @default(cuid())
+  serviceId      String?
+  service        Service? @relation(fields: [serviceId], references: [id])
+  veterinarianId String?
+  date           DateTime
+  count          Int
+  revenue        Float
+  duration       Int // in minutes
+  satisfaction   Float?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  type        String // 'in' or 'out'
+  quantity    Int
+  reason      String // 'sale', 'purchase', 'adjustment', 'return', etc.
+  referenceId String? // sale ID, purchase ID, etc.
+  notes       String?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Commission {
+  id         String    @id @default(cuid())
+  saleId     String
+  sale       Sale      @relation(fields: [saleId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  amount     Float
+  percentage Float
+  type       String // 'service', 'product', 'total'
+  status     String    @default("pending") // 'pending', 'paid', 'cancelled'
+  paidAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model CommissionRule {
+  id          String   @id @default(cuid())
+  name        String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  serviceType String? // specific service type
+  percentage  Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
